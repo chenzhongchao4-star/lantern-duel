@@ -8,10 +8,39 @@
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
+<div id="scene" aria-hidden="true">
+  <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice">
+    <circle cx="1248" cy="52" r="30" fill="#ffeec2"/>
+    <circle cx="1248" cy="52" r="48" fill="rgba(255,225,160,.14)"/>
+    <circle cx="1236" cy="44" r="6" fill="rgba(220,190,140,.5)"/>
+    <circle cx="1260" cy="62" r="5" fill="rgba(220,190,140,.45)"/>
+    <g fill="#0d0a24">
+      <path d="M0 720 L0 640 L70 640 L92 612 L150 612 L172 640 L260 640 L260 720 Z"/>
+      <path d="M1020 720 L1020 648 L1090 648 L1114 618 L1180 618 L1204 648 L1280 648 L1280 720 Z"/>
+      <path d="M0 150 L60 118 L150 118 L210 150 L196 150 L196 210 L14 210 L14 150 Z" opacity=".55"/>
+      <path d="M1070 150 L1130 118 L1220 118 L1280 150 L1266 150 L1266 210 L1084 210 L1084 150 Z" opacity=".55"/>
+    </g>
+    <g fill="#ffca7a" opacity=".85">
+      <rect x="34" y="662" width="16" height="22" rx="3"/><rect x="112" y="662" width="16" height="22" rx="3"/>
+      <rect x="196" y="662" width="16" height="22" rx="3"/><rect x="1062" y="668" width="16" height="22" rx="3"/>
+      <rect x="1146" y="668" width="16" height="22" rx="3"/><rect x="1226" y="668" width="16" height="22" rx="3"/>
+    </g>
+    <g stroke="rgba(255,220,170,.35)" fill="none" stroke-width="2">
+      <path d="M-10 40 Q 320 130 640 62"/><path d="M640 62 Q 960 130 1290 36"/>
+    </g>
+    <g>
+      <circle cx="120" cy="74" r="9" fill="#ff7a45"/><circle cx="300" cy="96" r="9" fill="#ffd84d"/>
+      <circle cx="480" cy="88" r="9" fill="#3ec6e0"/><circle cx="640" cy="64" r="10" fill="#ff5d8f"/>
+      <circle cx="800" cy="88" r="9" fill="#7ed957"/><circle cx="980" cy="96" r="9" fill="#ff7a45"/>
+      <circle cx="1160" cy="70" r="9" fill="#ffd84d"/>
+    </g>
+  </svg>
+</div>
 <main id="stage">
   <header id="hud">
     <div class="brand"><span class="brand-mark">🏮</span> LANTERN DUEL</div>
     <div id="round-label">Round 1</div>
+    <div id="event-chip" title="Every third round the night market joins in: fireworks, red envelopes, full moon or wind chimes — for both heroes"></div>
     <div id="resonance" title="Play two cards of one suit in a turn for a resonance bonus"></div>
     <button id="sound-btn" type="button" aria-label="Toggle sound">♪</button>
   </header>
@@ -55,6 +84,9 @@
   <div id="overlay">
     <div id="overlay-card">
       <div id="overlay-art" aria-hidden="true">🏮</div>
+      <div id="overlay-lanterns" aria-hidden="true">
+        <span class="mini-lantern ember">▲</span><span class="mini-lantern tide">●</span><span class="mini-lantern grove">◆</span><span class="mini-lantern star">★</span>
+      </div>
       <h1 id="overlay-title">Lantern Duel</h1>
       <p id="overlay-text"></p>
       <div id="overlay-rules">
@@ -64,6 +96,7 @@
         <div><b class="suit-star">★ Star</b> bends luck and strikes twice</div>
         <p>Two cards of one suit in a turn trigger <b>Resonance</b>.
            Three different suits light the <b>Festival</b>: +2 oil and every lantern strikes.
+           Every third round a <b>🎪 Night Market event</b> hits both heroes — watch the countdown.
            Bring Mira from 30 life to 0 before she does the same to you.</p>
       </div>
       <button id="overlay-btn" type="button">Light the Lanterns</button>

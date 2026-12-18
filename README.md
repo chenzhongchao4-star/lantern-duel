@@ -25,6 +25,10 @@ to you.
   refunds 2 oil).
 - **Festival** — play three different suits in one turn: +2 oil and every
   ready lantern may strike again.
+- **Night Market events** — every third round the market joins in for both
+  heroes: fireworks (2 damage to both), red envelopes (both draw, you gain
+  oil), full moon (every lantern heals 2) or wind chimes (both gain shield).
+  The HUD chip counts down, so you can plan boards and shields around it.
 
 Mira telegraphs her intent with real numbers each round ("Intent: strike
 your hero for 9 — lethal is close!"), so the duel is a planning puzzle, not
@@ -54,16 +58,16 @@ never pull the card being played back into the hand. Mira's brain
 turn. Rendering, synthesized sound, and input live in `render.js`,
 `audio.js`, and `main.js`.
 
-The design frame was fixed before any card was priced: 24-card decks,
+The design frame was fixed before any card was priced: 26-card decks,
 opening hand 4, draw 1, oil 1→6, hand cap 7, board cap 4, and a power
 budget of about 2 stat points per oil. Balance is measured, not felt:
 
 ```sh
 node tests/simulate.mjs
-# zone invariant: OK over 80 checked states (deck 24 cards/side)
+# zone invariant: OK over 64 checked states (deck 26 cards/side)
 # seeded replay: OK
 # shuffle: 24/24 orders, chi-square 25.2 (bias threshold ~41.6)
-# greedy bot vs Mira: 547/1000 wins (54.7%), avg 14.2 rounds
+# greedy bot vs Mira: 548/1000 wins (54.8%), avg 12.1 rounds
 ```
 
 Design methods (zones as data, telegraphed enemy intent, power budgets,

@@ -37,12 +37,16 @@ export const CARDS = [
   { id: "wish-coin",     suit: "star", kind: "spell",   cost: 0, power: 1, name: "Wish Coin",     art: "🪙", text: "Gain 1 oil and draw a card." },
   { id: "meteor-shower", suit: "star", kind: "spell",   cost: 3, power: 3, name: "Meteor Shower", art: "☄️", text: "Deal 3 to Mira and 2 to every enemy lantern." },
   { id: "astronomer",    suit: "star", kind: "lantern", cost: 3, atk: 2, hp: 4, name: "Astronomer",    art: "🔭", text: "When lit, draw a card. Your spells cost 1 less.", onPlay: "draw1", discount: true },
+
+  // v2 additions — a finisher and a board-wide grow spell
+  { id: "dragon-dance",  suit: "ember", kind: "lantern", cost: 4, atk: 4, hp: 3, name: "Dragon Dance", art: "🐉", text: "Rush. The whole street watches it strike.", rush: true },
+  { id: "bamboo-grove",  suit: "grove", kind: "spell",   cost: 2, power: 2, name: "Bamboo Grove", art: "🎋", text: "Heal 3. Your lanterns grow +0/+2." },
 ];
 
 const byId = new Map(CARDS.map((c) => [c.id, c]));
 export function cardById(id) { return byId.get(id); }
 
-// A 24-card deck: the 20 designs plus a second copy of four cheap staples,
+// A 26-card deck: the 22 designs plus a second copy of four cheap staples,
 // so opening hands vary but the curve stays playable.
 export function buildDeck() {
   const ids = CARDS.map((c) => c.id);

@@ -17,10 +17,14 @@ export function renderAll(state, ui) {
   renderOpponentHand(state);
   renderPiles(state);
   renderResonance(state);
+  renderEventChip(state);
   $("intent").textContent = state.phase === "play" ? miraIntent(state) : "";
   $("log").innerHTML = state.log.map((l) => `<div>${escapeHtml(l)}</div>`).join("");
   const endBtn = $("end-turn");
   endBtn.disabled = !(state.phase === "play" && state.turn === "player" && !state.winner);
+  const anyPlayable = state.player.hand.some((id) => canPlay(state, state.player, cardById(id)));
+  const anyReady = state.player.board.some((m) => !m.sick && m.attacksLeft > 0);
+  endBtn.classList.toggle("glow", !endBtn.disabled && !anyPlayable && !anyReady);
   endBtn.textContent = state.turn === "opponent" ? "Mira is thinking…" : "End Turn ⏎";
   document.body.classList.toggle("my-turn", state.turn === "player" && state.phase === "play");
 }
@@ -43,11 +47,15 @@ function renderHero(state, name) {
   hero.classList.toggle("targetable", false);
 }
 
+// Lanterns seen in earlier renders don't replay their lighting animation.
+const seenLanterns = new Set();
+
 function lanternEl(state, ui, sideName, m) {
   const suit = SUITS[m.suit];
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "lantern";
+  el.className = `lantern suit-${m.suit}`;
+  if (!seenLanterns.has(m.uid)) { seenLanterns.add(m.uid); el.classList.add("spawn"); }
   el.dataset.uid = m.uid;
   el.style.setProperty("--suit", suit.color);
   el.style.setProperty("--suit-dark", suit.dark);
@@ -65,10 +73,12 @@ function lanternEl(state, ui, sideName, m) {
     m.frozen ? '<span class="badge">❄</span>' : "",
   ].join("");
   el.innerHTML = `
+    <span class="lantern-string" aria-hidden="true"></span>
     <span class="lantern-glyph">${suit.glyph}</span>
     <span class="lantern-art">${m.art}</span>
     <span class="lantern-name">${m.name}</span>
     <span class="lantern-badges">${badges}</span>
+    <span class="lantern-tassel" aria-hidden="true"></span>
     <span class="stat atk">⚔ ${m.atk + m.buffAtk}</span>
     <span class="stat hp ${m.hp < m.maxHp ? "hurt" : ""}">❤ ${m.hp}</span>`;
   el.title = `${m.name} — ${suit.name} lantern, attack ${m.atk + m.buffAtk}, health ${m.hp}`;
@@ -100,7 +110,7 @@ function cardEl(state, ui, id, index) {
   const playable = canPlay(state, state.player, card);
   const el = document.createElement("button");
   el.type = "button";
-  el.className = `card ${playable ? "playable" : "unplayable"}`;
+  el.className = `card suit-${card.suit} ${playable ? "playable" : "unplayable"}${card.cost >= 3 ? " rare" : ""}`;
   el.style.setProperty("--suit", suit.color);
   el.style.setProperty("--suit-dark", suit.dark);
   el.style.setProperty("--tilt", `${(index - (state.player.hand.length - 1) / 2) * 2.2}deg`);
@@ -109,6 +119,7 @@ function cardEl(state, ui, id, index) {
     : `<span class="card-stats">✦ ${card.power}</span>`;
   el.innerHTML = `
     <span class="card-cost">${cost}</span>
+    ${card.cost >= 3 ? '<span class="card-gem" aria-hidden="true">◆</span>' : ""}
     <span class="card-suit">${suit.glyph} ${suit.name}</span>
     <span class="card-art">${card.art}</span>
     <span class="card-name">${card.name}</span>
@@ -155,6 +166,19 @@ function renderResonance(state) {
   bits.push(state.resonanceDone ? "Resonance ✓" : "Resonance: 2 of a suit");
   bits.push(state.festivalDone ? "Festival ✓" : "Festival: 3 suits");
   el.textContent = bits.join(" · ");
+}
+
+// The market-event countdown: an event lands every third round, and the
+// chip says when, so players can plan shields and boards around it.
+function renderEventChip(state) {
+  const el = $("event-chip");
+  if (!el) return;
+  if (state.phase !== "play") { el.textContent = ""; return; }
+  const inRounds = 3 - (state.round % 3);
+  el.textContent = state.round % 3 === 0 && state.marketEvent
+    ? `${state.marketEvent.icon} ${state.marketEvent.name}!`
+    : `🎪 Market event in ${inRounds} round${inRounds > 1 ? "s" : ""}`;
+  el.classList.toggle("live", state.round % 3 === 0 && !!state.marketEvent);
 }
 
 // Floating combat numbers and a banner for big moments.

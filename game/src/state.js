@@ -2,7 +2,7 @@
 // render.js draws what this file decides, ai.js picks Mira's moves.
 //
 // Design frame (fixed before any card was priced):
-// 24-card decks, opening hand 4, draw 1, oil 1→6 (+1 per turn), hand cap 7,
+// 26-card decks, opening hand 4, draw 1, oil 1→6 (+1 per turn), hand cap 7,
 // board cap 4, hand is kept between turns. Power budget: 1 oil buys about
 // 2 stat points (attack + health) or 2 damage; keywords and on-play effects
 // cost roughly half a point each. Every card lives in exactly one zone —
@@ -46,7 +46,7 @@ export function newGame(seed = 1) {
     rand, round: 1, turn: "player", phase: "title",
     player: makeSide("player"), opponent: makeSide("opponent"),
     suitsPlayed: [], resonanceDone: false, festivalDone: false, mulliganUsed: false,
-    log: [], winner: null, lastEvents: [],
+    log: [], winner: null, lastEvents: [], marketEvent: null,
   };
   for (const side of [state.player, state.opponent]) {
     side.deck = shuffled(buildDeck(), rand);
@@ -194,6 +194,10 @@ function castSpell(state, side, card) {
       damageHero(state, foe, 3, card.id);
       for (const m of [...foe.board]) damageMinion(state, foe, m, 2);
       break;
+    case "bamboo-grove":
+      heal(state, side, 3);
+      for (const m of side.board) { m.maxHp += 2; m.hp += 2; }
+      break;
     default: break;
   }
 }
@@ -296,6 +300,29 @@ export function attack(state, side, uid, targetUid) {
   return true;
 }
 
+// Night Market events: every third round the market itself joins in.
+// Effects are symmetric (both heroes / both boards) so the event swings
+// the story without swinging the balance; the chip in the HUD counts down
+// to the next one, so it is a plan-around, not a surprise tax.
+export const MARKET_EVENTS = [
+  { id: "fireworks", icon: "🎆", name: "Fireworks", text: "2 damage to both heroes" },
+  { id: "red-envelope", icon: "🧧", name: "Red Envelope", text: "both draw a card, you gain 1 oil" },
+  { id: "full-moon", icon: "🌕", name: "Full Moon", text: "every lantern heals 2" },
+  { id: "wind-chimes", icon: "🎐", name: "Wind Chimes", text: "both heroes gain 3 shield" },
+];
+
+function marketEvent(state) {
+  const ev = MARKET_EVENTS[Math.floor(state.rand() * MARKET_EVENTS.length)];
+  state.marketEvent = ev;
+  const p = state.player, o = state.opponent;
+  if (ev.id === "fireworks") { damageHero(state, p, 2, "event"); damageHero(state, o, 2, "event"); }
+  if (ev.id === "red-envelope") { drawCards(state, p, 1); drawCards(state, o, 1); p.oil += 1; }
+  if (ev.id === "full-moon") for (const s of [p, o]) for (const m of s.board) m.hp = Math.min(m.maxHp, m.hp + 2);
+  if (ev.id === "wind-chimes") { gainShield(state, p, 3); gainShield(state, o, 3); }
+  say(state, `${ev.icon} Night Market: ${ev.name} — ${ev.text}.`);
+  emit(state, { type: "market-event", event: ev.id, icon: ev.icon, name: ev.name });
+}
+
 export function endTurn(state) {
   if (state.winner) return;
   if (state.turn === "player") {
@@ -304,6 +331,7 @@ export function endTurn(state) {
     state.round += 1;
     startTurn(state, state.player);
     say(state, `Round ${state.round} — your move.`);
+    if (state.round % 3 === 0 && !state.winner) marketEvent(state);
   }
 }
 

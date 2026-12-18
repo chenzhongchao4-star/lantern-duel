@@ -26,6 +26,11 @@ function drainEvents() {
     }
     if (e.type === "heal") floatText(`+${e.amount} ❤`, "heal", document.getElementById(`${e.side}-hero`));
     if (e.type === "shield") { floatText(`🛡 +${e.amount}`, "shield", document.getElementById(`${e.side}-hero`)); sfx.shield(); }
+    if (e.type === "attack") {
+      const el = document.querySelector(`[data-uid="${e.uid}"]`);
+      if (el) { el.classList.remove("lunge"); void el.offsetWidth; el.classList.add("lunge"); }
+    }
+    if (e.type === "market-event") { showBanner(`${e.icon} ${e.name.toUpperCase()}!`); sfx.festival(); confetti(36); }
     if (e.type === "resonance") { showBanner("RESONANCE!"); sfx.resonance(); confetti(24); }
     if (e.type === "festival") { showBanner("🏮 FESTIVAL! 🏮"); sfx.festival(); confetti(70); }
     if (e.type === "game-over") setTimeout(showGameOver, 700);
@@ -211,7 +216,7 @@ function setupShot(kind) {
   }
   if (kind === "play" || kind === "win" || kind === "loss") {
     // A lively mid-game table for both sides.
-    p.hand = ["ember-fox", "frost-bell", "comet-cat", "herb-tea", "wish-coin"];
+    p.hand = ["ember-fox", "frost-bell", "dragon-dance", "bamboo-grove", "wish-coin"];
     o.hand = ["sky-lantern", "still-pond", "sprout-sprite", "river-song"];
     p.hp = 21; p.shield = 4; p.oil = 3; p.maxOil = 5;
     o.hp = 17; o.shield = 2; o.oil = 2; o.maxOil = 5;
@@ -231,15 +236,16 @@ function setupShot(kind) {
     p.board[1].hp = 1; // a wounded lantern tells a story
     // Reset the staged numbers after the summons' side effects, and clear
     // banners/events so the still frame reads cleanly.
-    p.hp = kind === "loss" ? 0 : 21; p.shield = 4; p.oil = 3;
+    p.hp = kind === "loss" ? 0 : 21; p.shield = 4; p.oil = 4;
     o.hp = kind === "win" ? 0 : 17; o.shield = 2; o.oil = 2;
     state.turn = "player";
     state.suitsPlayed = ["ember", "tide"];
     state.resonanceDone = true; state.festivalDone = false;
     state.lastEvents = [];
+    state.marketEvent = { id: "fireworks", icon: "🎆", name: "Fireworks", text: "2 damage to both heroes" };
     document.getElementById("banner").classList.remove("show");
     say(state, "▲ Ember Resonance — 2 damage to Mira!");
-    say(state, "Mira plays Tide Keeper.");
+    say(state, "🎆 Night Market: Fireworks — 2 damage to both heroes.");
     if (kind === "win") { state.winner = "player"; state.phase = "over"; }
     if (kind === "loss") { state.winner = "opponent"; state.phase = "over"; }
   }

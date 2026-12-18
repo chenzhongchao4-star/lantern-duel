@@ -40,12 +40,16 @@ const CARDS = [
   { id: "wish-coin",     suit: "star", kind: "spell",   cost: 0, power: 1, name: "Wish Coin",     art: "🪙", text: "Gain 1 oil and draw a card." },
   { id: "meteor-shower", suit: "star", kind: "spell",   cost: 3, power: 3, name: "Meteor Shower", art: "☄️", text: "Deal 3 to Mira and 2 to every enemy lantern." },
   { id: "astronomer",    suit: "star", kind: "lantern", cost: 3, atk: 2, hp: 4, name: "Astronomer",    art: "🔭", text: "When lit, draw a card. Your spells cost 1 less.", onPlay: "draw1", discount: true },
+
+  // v2 additions — a finisher and a board-wide grow spell
+  { id: "dragon-dance",  suit: "ember", kind: "lantern", cost: 4, atk: 4, hp: 3, name: "Dragon Dance", art: "🐉", text: "Rush. The whole street watches it strike.", rush: true },
+  { id: "bamboo-grove",  suit: "grove", kind: "spell",   cost: 2, power: 2, name: "Bamboo Grove", art: "🎋", text: "Heal 3. Your lanterns grow +0/+2." },
 ];
 
 const byId = new Map(CARDS.map((c) => [c.id, c]));
 function cardById(id) { return byId.get(id); }
 
-// A 24-card deck: the 20 designs plus a second copy of four cheap staples,
+// A 26-card deck: the 22 designs plus a second copy of four cheap staples,
 // so opening hands vary but the curve stays playable.
 function buildDeck() {
   const ids = CARDS.map((c) => c.id);
@@ -57,7 +61,7 @@ function buildDeck() {
 // render.js draws what this file decides, ai.js picks Mira's moves.
 //
 // Design frame (fixed before any card was priced):
-// 24-card decks, opening hand 4, draw 1, oil 1→6 (+1 per turn), hand cap 7,
+// 26-card decks, opening hand 4, draw 1, oil 1→6 (+1 per turn), hand cap 7,
 // board cap 4, hand is kept between turns. Power budget: 1 oil buys about
 // 2 stat points (attack + health) or 2 damage; keywords and on-play effects
 // cost roughly half a point each. Every card lives in exactly one zone —
@@ -101,7 +105,7 @@ function newGame(seed = 1) {
     rand, round: 1, turn: "player", phase: "title",
     player: makeSide("player"), opponent: makeSide("opponent"),
     suitsPlayed: [], resonanceDone: false, festivalDone: false, mulliganUsed: false,
-    log: [], winner: null, lastEvents: [],
+    log: [], winner: null, lastEvents: [], marketEvent: null,
   };
   for (const side of [state.player, state.opponent]) {
     side.deck = shuffled(buildDeck(), rand);
@@ -249,6 +253,10 @@ function castSpell(state, side, card) {
       damageHero(state, foe, 3, card.id);
       for (const m of [...foe.board]) damageMinion(state, foe, m, 2);
       break;
+    case "bamboo-grove":
+      heal(state, side, 3);
+      for (const m of side.board) { m.maxHp += 2; m.hp += 2; }
+      break;
     default: break;
   }
 }
@@ -351,6 +359,29 @@ function attack(state, side, uid, targetUid) {
   return true;
 }
 
+// Night Market events: every third round the market itself joins in.
+// Effects are symmetric (both heroes / both boards) so the event swings
+// the story without swinging the balance; the chip in the HUD counts down
+// to the next one, so it is a plan-around, not a surprise tax.
+const MARKET_EVENTS = [
+  { id: "fireworks", icon: "🎆", name: "Fireworks", text: "2 damage to both heroes" },
+  { id: "red-envelope", icon: "🧧", name: "Red Envelope", text: "both draw a card, you gain 1 oil" },
+  { id: "full-moon", icon: "🌕", name: "Full Moon", text: "every lantern heals 2" },
+  { id: "wind-chimes", icon: "🎐", name: "Wind Chimes", text: "both heroes gain 3 shield" },
+];
+
+function marketEvent(state) {
+  const ev = MARKET_EVENTS[Math.floor(state.rand() * MARKET_EVENTS.length)];
+  state.marketEvent = ev;
+  const p = state.player, o = state.opponent;
+  if (ev.id === "fireworks") { damageHero(state, p, 2, "event"); damageHero(state, o, 2, "event"); }
+  if (ev.id === "red-envelope") { drawCards(state, p, 1); drawCards(state, o, 1); p.oil += 1; }
+  if (ev.id === "full-moon") for (const s of [p, o]) for (const m of s.board) m.hp = Math.min(m.maxHp, m.hp + 2);
+  if (ev.id === "wind-chimes") { gainShield(state, p, 3); gainShield(state, o, 3); }
+  say(state, `${ev.icon} Night Market: ${ev.name} — ${ev.text}.`);
+  emit(state, { type: "market-event", event: ev.id, icon: ev.icon, name: ev.name });
+}
+
 function endTurn(state) {
   if (state.winner) return;
   if (state.turn === "player") {
@@ -359,6 +390,7 @@ function endTurn(state) {
     state.round += 1;
     startTurn(state, state.player);
     say(state, `Round ${state.round} — your move.`);
+    if (state.round % 3 === 0 && !state.winner) marketEvent(state);
   }
 }
 
@@ -534,10 +566,14 @@ function renderAll(state, ui) {
   renderOpponentHand(state);
   renderPiles(state);
   renderResonance(state);
+  renderEventChip(state);
   $("intent").textContent = state.phase === "play" ? miraIntent(state) : "";
   $("log").innerHTML = state.log.map((l) => `<div>${escapeHtml(l)}</div>`).join("");
   const endBtn = $("end-turn");
   endBtn.disabled = !(state.phase === "play" && state.turn === "player" && !state.winner);
+  const anyPlayable = state.player.hand.some((id) => canPlay(state, state.player, cardById(id)));
+  const anyReady = state.player.board.some((m) => !m.sick && m.attacksLeft > 0);
+  endBtn.classList.toggle("glow", !endBtn.disabled && !anyPlayable && !anyReady);
   endBtn.textContent = state.turn === "opponent" ? "Mira is thinking…" : "End Turn ⏎";
   document.body.classList.toggle("my-turn", state.turn === "player" && state.phase === "play");
 }
@@ -560,11 +596,15 @@ function renderHero(state, name) {
   hero.classList.toggle("targetable", false);
 }
 
+// Lanterns seen in earlier renders don't replay their lighting animation.
+const seenLanterns = new Set();
+
 function lanternEl(state, ui, sideName, m) {
   const suit = SUITS[m.suit];
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "lantern";
+  el.className = `lantern suit-${m.suit}`;
+  if (!seenLanterns.has(m.uid)) { seenLanterns.add(m.uid); el.classList.add("spawn"); }
   el.dataset.uid = m.uid;
   el.style.setProperty("--suit", suit.color);
   el.style.setProperty("--suit-dark", suit.dark);
@@ -582,10 +622,12 @@ function lanternEl(state, ui, sideName, m) {
     m.frozen ? '<span class="badge">❄</span>' : "",
   ].join("");
   el.innerHTML = `
+    <span class="lantern-string" aria-hidden="true"></span>
     <span class="lantern-glyph">${suit.glyph}</span>
     <span class="lantern-art">${m.art}</span>
     <span class="lantern-name">${m.name}</span>
     <span class="lantern-badges">${badges}</span>
+    <span class="lantern-tassel" aria-hidden="true"></span>
     <span class="stat atk">⚔ ${m.atk + m.buffAtk}</span>
     <span class="stat hp ${m.hp < m.maxHp ? "hurt" : ""}">❤ ${m.hp}</span>`;
   el.title = `${m.name} — ${suit.name} lantern, attack ${m.atk + m.buffAtk}, health ${m.hp}`;
@@ -617,7 +659,7 @@ function cardEl(state, ui, id, index) {
   const playable = canPlay(state, state.player, card);
   const el = document.createElement("button");
   el.type = "button";
-  el.className = `card ${playable ? "playable" : "unplayable"}`;
+  el.className = `card suit-${card.suit} ${playable ? "playable" : "unplayable"}${card.cost >= 3 ? " rare" : ""}`;
   el.style.setProperty("--suit", suit.color);
   el.style.setProperty("--suit-dark", suit.dark);
   el.style.setProperty("--tilt", `${(index - (state.player.hand.length - 1) / 2) * 2.2}deg`);
@@ -626,6 +668,7 @@ function cardEl(state, ui, id, index) {
     : `<span class="card-stats">✦ ${card.power}</span>`;
   el.innerHTML = `
     <span class="card-cost">${cost}</span>
+    ${card.cost >= 3 ? '<span class="card-gem" aria-hidden="true">◆</span>' : ""}
     <span class="card-suit">${suit.glyph} ${suit.name}</span>
     <span class="card-art">${card.art}</span>
     <span class="card-name">${card.name}</span>
@@ -672,6 +715,19 @@ function renderResonance(state) {
   bits.push(state.resonanceDone ? "Resonance ✓" : "Resonance: 2 of a suit");
   bits.push(state.festivalDone ? "Festival ✓" : "Festival: 3 suits");
   el.textContent = bits.join(" · ");
+}
+
+// The market-event countdown: an event lands every third round, and the
+// chip says when, so players can plan shields and boards around it.
+function renderEventChip(state) {
+  const el = $("event-chip");
+  if (!el) return;
+  if (state.phase !== "play") { el.textContent = ""; return; }
+  const inRounds = 3 - (state.round % 3);
+  el.textContent = state.round % 3 === 0 && state.marketEvent
+    ? `${state.marketEvent.icon} ${state.marketEvent.name}!`
+    : `🎪 Market event in ${inRounds} round${inRounds > 1 ? "s" : ""}`;
+  el.classList.toggle("live", state.round % 3 === 0 && !!state.marketEvent);
 }
 
 // Floating combat numbers and a banner for big moments.
@@ -731,6 +787,11 @@ function drainEvents() {
     }
     if (e.type === "heal") floatText(`+${e.amount} ❤`, "heal", document.getElementById(`${e.side}-hero`));
     if (e.type === "shield") { floatText(`🛡 +${e.amount}`, "shield", document.getElementById(`${e.side}-hero`)); sfx.shield(); }
+    if (e.type === "attack") {
+      const el = document.querySelector(`[data-uid="${e.uid}"]`);
+      if (el) { el.classList.remove("lunge"); void el.offsetWidth; el.classList.add("lunge"); }
+    }
+    if (e.type === "market-event") { showBanner(`${e.icon} ${e.name.toUpperCase()}!`); sfx.festival(); confetti(36); }
     if (e.type === "resonance") { showBanner("RESONANCE!"); sfx.resonance(); confetti(24); }
     if (e.type === "festival") { showBanner("🏮 FESTIVAL! 🏮"); sfx.festival(); confetti(70); }
     if (e.type === "game-over") setTimeout(showGameOver, 700);
@@ -916,7 +977,7 @@ function setupShot(kind) {
   }
   if (kind === "play" || kind === "win" || kind === "loss") {
     // A lively mid-game table for both sides.
-    p.hand = ["ember-fox", "frost-bell", "comet-cat", "herb-tea", "wish-coin"];
+    p.hand = ["ember-fox", "frost-bell", "dragon-dance", "bamboo-grove", "wish-coin"];
     o.hand = ["sky-lantern", "still-pond", "sprout-sprite", "river-song"];
     p.hp = 21; p.shield = 4; p.oil = 3; p.maxOil = 5;
     o.hp = 17; o.shield = 2; o.oil = 2; o.maxOil = 5;
@@ -936,15 +997,16 @@ function setupShot(kind) {
     p.board[1].hp = 1; // a wounded lantern tells a story
     // Reset the staged numbers after the summons' side effects, and clear
     // banners/events so the still frame reads cleanly.
-    p.hp = kind === "loss" ? 0 : 21; p.shield = 4; p.oil = 3;
+    p.hp = kind === "loss" ? 0 : 21; p.shield = 4; p.oil = 4;
     o.hp = kind === "win" ? 0 : 17; o.shield = 2; o.oil = 2;
     state.turn = "player";
     state.suitsPlayed = ["ember", "tide"];
     state.resonanceDone = true; state.festivalDone = false;
     state.lastEvents = [];
+    state.marketEvent = { id: "fireworks", icon: "🎆", name: "Fireworks", text: "2 damage to both heroes" };
     document.getElementById("banner").classList.remove("show");
     say(state, "▲ Ember Resonance — 2 damage to Mira!");
-    say(state, "Mira plays Tide Keeper.");
+    say(state, "🎆 Night Market: Fireworks — 2 damage to both heroes.");
     if (kind === "win") { state.winner = "player"; state.phase = "over"; }
     if (kind === "loss") { state.winner = "opponent"; state.phase = "over"; }
   }
