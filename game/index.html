@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Duel — a card game of ember, tide, grove and star</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main id="stage">
+  <header id="hud">
+    <div class="brand"><span class="brand-mark">🏮</span> LANTERN DUEL</div>
+    <div id="round-label">Round 1</div>
+    <div id="resonance" title="Play two cards of one suit in a turn for a resonance bonus"></div>
+    <button id="sound-btn" type="button" aria-label="Toggle sound">♪</button>
+  </header>
+
+  <section id="opponent-zone" class="zone">
+    <div class="hero" id="opponent-hero">
+      <div class="portrait fox" aria-hidden="true"><span class="ears"></span><span class="face">🦊</span></div>
+      <div class="hero-meta">
+        <div class="hero-name">Mira, Keeper of the Night Market</div>
+        <div class="hpbar"><div class="hpfill" id="opponent-hpfill"></div><span id="opponent-hp">30 / 30</span></div>
+        <div class="hero-sub"><span id="opponent-shield" class="shield"></span><span id="intent" class="intent"></span></div>
+      </div>
+      <div class="pile" id="opponent-pile" title="Opponent deck"></div>
+    </div>
+    <div class="board" id="opponent-board" aria-label="Opponent lanterns"></div>
+    <div class="hand hand-back" id="opponent-hand" aria-label="Opponent hand"></div>
+  </section>
+
+  <div id="midline">
+    <div id="banner"></div>
+    <div id="log" aria-live="polite"></div>
+    <button id="mulligan" type="button" title="Shuffle your opening hand back and redraw four cards (once, first turn)">↻ Mulligan</button>
+    <button id="end-turn" type="button">End Turn <kbd>Space</kbd></button>
+  </div>
+
+  <section id="player-zone" class="zone">
+    <div class="board" id="player-board" aria-label="Your lanterns"></div>
+    <div class="hero" id="player-hero">
+      <div class="portrait traveler" aria-hidden="true"><span class="face">🧑‍🎨</span></div>
+      <div class="hero-meta">
+        <div class="hero-name">You, the Lantern Traveler</div>
+        <div class="hpbar"><div class="hpfill" id="player-hpfill"></div><span id="player-hp">30 / 30</span></div>
+        <div class="hero-sub"><span id="player-shield" class="shield"></span><span id="energy" class="energy"></span></div>
+      </div>
+      <div class="pile" id="player-pile" title="Your deck"></div>
+    </div>
+    <div class="hand" id="player-hand" aria-label="Your hand"></div>
+    <p id="hint">Click a card to play it · click a lit lantern, then a target · keys 1–7 pick a card</p>
+  </section>
+
+  <div id="overlay">
+    <div id="overlay-card">
+      <div id="overlay-art" aria-hidden="true">🏮</div>
+      <h1 id="overlay-title">Lantern Duel</h1>
+      <p id="overlay-text"></p>
+      <div id="overlay-rules">
+        <div><b class="suit-ember">▲ Ember</b> burns bright and hits hard</div>
+        <div><b class="suit-tide">● Tide</b> shields you and draws cards</div>
+        <div><b class="suit-grove">◆ Grove</b> heals and grows thorns</div>
+        <div><b class="suit-star">★ Star</b> bends luck and strikes twice</div>
+        <p>Two cards of one suit in a turn trigger <b>Resonance</b>.
+           Three different suits light the <b>Festival</b>: +2 oil and every lantern strikes.
+           Bring Mira from 30 life to 0 before she does the same to you.</p>
+      </div>
+      <button id="overlay-btn" type="button">Light the Lanterns</button>
+    </div>
+  </div>
+  <div id="floaters" aria-hidden="true"></div>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
